@@ -48,20 +48,20 @@ void main() {
     float dx = 0.0;
     float dy = 0.0;
 
-    h  += wave(2.0,  180.0, 80.0, vec2( 1.0,  0.3), x, y);
-    h  += wave(1.5,  120.0, 60.0, vec2(-0.7,  0.7), x, y);
-    h  += wave(1.0,   80.0, 40.0, vec2( 0.3, -1.0), x, y);
-    h  += wave(0.5,   50.0, 30.0, vec2(-0.5, -0.5), x, y);
+    h  += wave(4.0,  300.0, 140.0, vec2( 1.0,  0.3), x, y);
+    h  += wave(3.0,  200.0, 60.0, vec2(-0.7,  0.7), x, y);
+    h  += wave(2.0,   140.0, 40.0, vec2( 0.3, -1.0), x, y);
+    h  += wave(1.0,   90.0, 30.0, vec2(-0.5, -0.5), x, y);
 
-    dx += dWavedx(2.0,  180.0, 80.0, vec2( 1.0,  0.3), x, y);
-    dx += dWavedx(1.5,  120.0, 60.0, vec2(-0.7,  0.7), x, y);
-    dx += dWavedx(1.0,   80.0, 40.0, vec2( 0.3, -1.0), x, y);
-    dx += dWavedx(0.5,   50.0, 30.0, vec2(-0.5, -0.5), x, y);
+    dx += dWavedx(4.0,  300.0, 140.0, vec2( 1.0,  0.3), x, y);
+    dx += dWavedx(3.0,  200.0, 60.0, vec2(-0.7,  0.7), x, y);
+    dx += dWavedx(2.0,   140.0, 40.0, vec2( 0.3, -1.0), x, y);
+    dx += dWavedx(1.0,   90.0, 30.0, vec2(-0.5, -0.5), x, y);
 
-    dy += dWavedy(2.0,  180.0, 80.0, vec2( 1.0,  0.3), x, y);
-    dy += dWavedy(1.5,  120.0, 60.0, vec2(-0.7,  0.7), x, y);
-    dy += dWavedy(1.0,   80.0, 40.0, vec2( 0.3, -1.0), x, y);
-    dy += dWavedy(0.5,   50.0, 30.0, vec2(-0.5, -0.5), x, y);
+    dy += dWavedy(4.0,  300.0, 140.0, vec2( 1.0,  0.3), x, y);
+    dy += dWavedy(3.0,  200.0, 60.0, vec2(-0.7,  0.7), x, y);
+    dy += dWavedy(2.0,   140.0, 40.0, vec2( 0.3, -1.0), x, y);
+    dy += dWavedy(1.0,   90.0, 30.0, vec2(-0.5, -0.5), x, y);
 
     vec2 size = vec2(u_WaveOrigin.z, u_WaveOrigin.w);
     vec2 uv = (pos.xy - u_WaveOrigin.xy) / size;

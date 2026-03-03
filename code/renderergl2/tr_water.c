@@ -57,19 +57,28 @@ static void R_WaterApplyDisplacement(const vec2_t boundsMin, const vec2_t bounds
 		float by = (y - boundsMin[1]) / sizeY;
 		float edge = fminf(bx, fminf(1.0f - bx, fminf(by, 1.0f - by)));
 		float h = 0.0f;
-		float baseZ = tess.xyz[i][2];
+		float baseZ = tess.xyz[i][2] - 2.5f;
 		float z;
 
+		edge = edge - 0.04f;
 		edge = edge * 16.0f;
 		if (edge < 0.0f) edge = 0.0f;
 		if (edge > 1.0f) edge = 1.0f;
 		edge = edge * edge;
 		edge = edge * edge;
 
-		h += R_WaterWave(2.0f,  180.0f, 80.0f,  1.0f,  0.3f, x, y, time);
-		h += R_WaterWave(1.5f,  120.0f, 60.0f, -0.7f,  0.7f, x, y, time);
-		h += R_WaterWave(1.0f,   80.0f, 40.0f,  0.3f, -1.0f, x, y, time);
-		h += R_WaterWave(0.5f,   50.0f, 30.0f, -0.5f, -0.5f, x, y, time);
+		h += R_WaterWave(2.0f,  300.0f, 140.0f,  1.0f,  0.3f, x, y, time);
+		h += R_WaterWave(1.5f,  200.0f, 60.0f, -0.7f,  0.7f, x, y, time);
+		h += R_WaterWave(1.0f,   140.0f, 40.0f,  0.3f, -1.0f, x, y, time);
+		h += R_WaterWave(0.5f,   90.0f, 30.0f, -0.5f, -0.5f, x, y, time);
+		float jx = sinf(x * 0.013f + time * 0.7f);
+		float jy = sinf(y * 0.017f - time * 0.5f);
+		float jitter = jx * jy;
+		float center = edge * edge;
+		float amp = 3.5f * (1.0f + 0.15f * jitter * center);
+		h *= amp;
+		float hshape = tanhf(h * 0.35f) / 0.35f;
+		h = hshape;
 
 		z = baseZ + h * edge;
 		if (z < baseZ - 2.0f) z = baseZ - 2.0f;
