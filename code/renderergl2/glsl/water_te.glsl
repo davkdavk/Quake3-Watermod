@@ -48,29 +48,25 @@ void main() {
     float dx = 0.0;
     float dy = 0.0;
 
-    h  += wave(5.0,  180.0, 80.0, vec2( 1.0,  0.3), x, y);
-    h  += wave(3.75, 120.0, 60.0, vec2(-0.7,  0.7), x, y);
-    h  += wave(2.5,   80.0, 40.0, vec2( 0.3, -1.0), x, y);
-    h  += wave(1.25,  50.0, 30.0, vec2(-0.5, -0.5), x, y);
+    h  += wave(2.0,  180.0, 80.0, vec2( 1.0,  0.3), x, y);
+    h  += wave(1.5,  120.0, 60.0, vec2(-0.7,  0.7), x, y);
+    h  += wave(1.0,   80.0, 40.0, vec2( 0.3, -1.0), x, y);
+    h  += wave(0.5,   50.0, 30.0, vec2(-0.5, -0.5), x, y);
 
-    dx += dWavedx(5.0,  180.0, 80.0, vec2( 1.0,  0.3), x, y);
-    dx += dWavedx(3.75, 120.0, 60.0, vec2(-0.7,  0.7), x, y);
-    dx += dWavedx(2.5,   80.0, 40.0, vec2( 0.3, -1.0), x, y);
-    dx += dWavedx(1.25,  50.0, 30.0, vec2(-0.5, -0.5), x, y);
+    dx += dWavedx(2.0,  180.0, 80.0, vec2( 1.0,  0.3), x, y);
+    dx += dWavedx(1.5,  120.0, 60.0, vec2(-0.7,  0.7), x, y);
+    dx += dWavedx(1.0,   80.0, 40.0, vec2( 0.3, -1.0), x, y);
+    dx += dWavedx(0.5,   50.0, 30.0, vec2(-0.5, -0.5), x, y);
 
-    dy += dWavedy(5.0,  180.0, 80.0, vec2( 1.0,  0.3), x, y);
-    dy += dWavedy(3.75, 120.0, 60.0, vec2(-0.7,  0.7), x, y);
-    dy += dWavedy(2.5,   80.0, 40.0, vec2( 0.3, -1.0), x, y);
-    dy += dWavedy(1.25,  50.0, 30.0, vec2(-0.5, -0.5), x, y);
+    dy += dWavedy(2.0,  180.0, 80.0, vec2( 1.0,  0.3), x, y);
+    dy += dWavedy(1.5,  120.0, 60.0, vec2(-0.7,  0.7), x, y);
+    dy += dWavedy(1.0,   80.0, 40.0, vec2( 0.3, -1.0), x, y);
+    dy += dWavedy(0.5,   50.0, 30.0, vec2(-0.5, -0.5), x, y);
 
     vec2 size = vec2(u_WaveOrigin.z, u_WaveOrigin.w);
     vec2 uv = (pos.xy - u_WaveOrigin.xy) / size;
-    float edge = min(uv.x, min(1.0 - uv.x, min(uv.y, 1.0 - uv.y)));
-    edge = smoothstep(0.0, 0.5, edge * 2.0);
 
-    float waterPlaneZ = pos.z;
-    pos.z += h * edge;
-    pos.z = clamp(pos.z, waterPlaneZ - 2.0, waterPlaneZ + 6.0);
+    // Displacement is applied on CPU before tessellation.
 
     vec3 baseNormal = normalize(vec3(-dx, -dy, 1.0));
     var_Normal = normalize(mix(vec3(0.0, 0.0, 1.0), baseNormal, 0.7));

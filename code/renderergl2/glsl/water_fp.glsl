@@ -20,26 +20,21 @@ void main() {
     vec3 normal = normalize(var_Normal + vec3(waveSim * 0.1, waveSim * 0.1, 0.0));
     vec3 eye = normalize(u_ViewOrigin - var_WorldPos.xyz);
 
-    float aboveWater = clamp(eye.z * 4.0, 0.0, 1.0);
     float NdotV = clamp(dot(eye, normal), 0.0, 1.0);
-    float fresnel = pow(1.0 - NdotV, 3.0) * aboveWater * 0.4;
+    float fresnel = pow(1.0 - NdotV, 2.0) * 0.25;
 
     vec2 screenUV = gl_FragCoord.xy / u_ViewInfo.xy;
     vec2 refractUV = clamp(screenUV + var_Normal.xy * 0.005, 0.02, 0.98);
     vec3 refractColor = texture(u_ScreenImageMap, refractUV).rgb;
 
-    vec3 deep    = vec3(0.01, 0.08, 0.25);
-    vec3 shallow = vec3(0.05, 0.35, 0.60);
-
-    vec3 reflectDir = reflect(-eye, normal);
-    vec3 reflect = texture(u_CubeMap, reflectDir).rgb;
+    vec3 deep    = vec3(0.02, 0.10, 0.28);
+    vec3 shallow = vec3(0.15, 0.45, 0.75);
+    vec3 reflect = vec3(0.65, 0.85, 1.0);
 
     float waveCrest = clamp(waveSim * 2.0 + dot(var_Normal, vec3(0.0, 0.0, 1.0)) * 0.5, 0.0, 1.0);
-    vec3 color = mix(deep, shallow, waveCrest);
-
+    vec3 color = mix(shallow, deep, waveCrest * 0.5);
     color = mix(color, reflect, fresnel);
-    color = mix(color, refractColor * vec3(0.6, 0.8, 1.0), 0.25);
 
-    float alpha = 0.75 + fresnel * 0.2;
+    float alpha = 0.45 + fresnel * 0.15;
     out_Color = vec4(color, alpha);
 }

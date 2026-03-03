@@ -158,6 +158,10 @@ static int R_DlightSurface( msurface_t *surf, int dlightBits ) {
 	float       d;
 	int         i;
 	dlight_t    *dl;
+
+	if (surf->shader && (surf->shader->contentFlags & CONTENTS_WATER)) {
+		return 0;
+	}
 	
 	if ( surf->cullinfo.type & CULLINFO_PLANE )
 	{

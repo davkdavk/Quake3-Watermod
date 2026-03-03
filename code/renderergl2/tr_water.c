@@ -12,6 +12,72 @@ Water rendering and simulation (GLSL #460)
 static waterSim_t waterSims[MAX_WATER_SIMS];
 static int numWaterSims = 0;
 
+static float waterBaseZ[SHADER_MAX_VERTEXES];
+static int waterBaseZCount = 0;
+
+static void R_WaterSaveBaseZ(void) {
+	int i;
+	waterBaseZCount = tess.numVertexes;
+	if (waterBaseZCount > SHADER_MAX_VERTEXES) {
+		waterBaseZCount = SHADER_MAX_VERTEXES;
+	}
+	for (i = 0; i < waterBaseZCount; i++) {
+		waterBaseZ[i] = tess.xyz[i][2];
+	}
+}
+
+static void R_WaterRestoreBaseZ(void) {
+	int i;
+	for (i = 0; i < waterBaseZCount; i++) {
+		tess.xyz[i][2] = waterBaseZ[i];
+	}
+}
+
+static float R_WaterWave(float amp, float wlen, float spd, float dirx, float diry, float x, float y, float time) {
+	const float pi = 3.14159265f;
+	float freq = 2.0f * pi / wlen;
+	float phase = spd * freq;
+	float theta = (dirx * x) + (diry * y);
+	return amp * sinf(theta * freq + time * phase);
+}
+
+static void R_WaterApplyDisplacement(const vec2_t boundsMin, const vec2_t boundsMax, float time) {
+	float sizeX = boundsMax[0] - boundsMin[0];
+	float sizeY = boundsMax[1] - boundsMin[1];
+	int i;
+
+	if (sizeX <= 0.0f || sizeY <= 0.0f) {
+		return;
+	}
+
+	for (i = 0; i < tess.numVertexes; i++) {
+		float x = tess.xyz[i][0];
+		float y = tess.xyz[i][1];
+		float bx = (x - boundsMin[0]) / sizeX;
+		float by = (y - boundsMin[1]) / sizeY;
+		float edge = fminf(bx, fminf(1.0f - bx, fminf(by, 1.0f - by)));
+		float h = 0.0f;
+		float baseZ = tess.xyz[i][2];
+		float z;
+
+		edge = edge * 16.0f;
+		if (edge < 0.0f) edge = 0.0f;
+		if (edge > 1.0f) edge = 1.0f;
+		edge = edge * edge;
+		edge = edge * edge;
+
+		h += R_WaterWave(2.0f,  180.0f, 80.0f,  1.0f,  0.3f, x, y, time);
+		h += R_WaterWave(1.5f,  120.0f, 60.0f, -0.7f,  0.7f, x, y, time);
+		h += R_WaterWave(1.0f,   80.0f, 40.0f,  0.3f, -1.0f, x, y, time);
+		h += R_WaterWave(0.5f,   50.0f, 30.0f, -0.5f, -0.5f, x, y, time);
+
+		z = baseZ + h * edge;
+		if (z < baseZ - 2.0f) z = baseZ - 2.0f;
+		if (z > baseZ + 6.0f) z = baseZ + 6.0f;
+		tess.xyz[i][2] = z;
+	}
+}
+
 static void R_GetTessBounds2D(vec2_t outMin, vec2_t outMax) {
 	if (!tess.numVertexes) {
 		outMin[0] = outMin[1] = 0.0f;
@@ -178,6 +244,31 @@ void RB_StageIteratorWater(void) {
 		return;
 	}
 
+	// Only draw water during the main scene pass, not during portal/mirror passes
+	if (tr.viewParms.isPortal || tr.viewParms.isMirror) {
+		return;
+	}
+
+	// Skip water during depth/shadow passes
+	if (backEnd.depthFill || (tr.viewParms.flags & (VPF_SHADOWMAP | VPF_DEPTHSHADOW))) {
+		return;
+	}
+
+	// Prevent dynamic light/pshadow extra passes from re-drawing water
+	tess.dlightBits = 0;
+	tess.pshadowBits = 0;
+
+	// Skip non-main refdef passes (e.g. hyperspace, noworldmodel)
+	if (backEnd.refdef.rdflags & (RDF_NOWORLDMODEL | RDF_HYPERSPACE)) {
+		return;
+	}
+
+	// Avoid multiple water draws per frame (e.g. dlight passes)
+	if (w->lastDrawTag == backEnd.refdef.time) {
+		return;
+	}
+	w->lastDrawTag = backEnd.refdef.time;
+
 	// Wave texture
 	if (!w->waveTexture) {
 		qglGenTextures(1, &w->waveTexture);
@@ -235,6 +326,9 @@ void RB_StageIteratorWater(void) {
 
 	GL_State(GLS_SRCBLEND_SRC_ALPHA | GLS_DSTBLEND_ONE_MINUS_SRC_ALPHA);
 
+	R_WaterSaveBaseZ();
+	R_WaterApplyDisplacement(boundsMin, boundsMax, backEnd.refdef.time * 0.001f);
+
 	qglEnable(GL_POLYGON_OFFSET_FILL);
 	qglPolygonOffset(-4.0f, -4.0f);
 
@@ -244,4 +338,6 @@ void RB_StageIteratorWater(void) {
 
 	qglDisable(GL_POLYGON_OFFSET_FILL);
 	qglPolygonOffset(0.0f, 0.0f);
+
+	R_WaterRestoreBaseZ();
 }

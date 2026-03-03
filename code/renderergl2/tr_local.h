@@ -2006,10 +2006,10 @@ typedef struct {
     qboolean valid;
     int cur;
 	float buf[2][WATER_GRID][WATER_GRID];
-	float mask[WATER_GRID][WATER_GRID];
 	GLuint waveTexture;
-    vec2_t boundsMin;
-    vec2_t boundsMax;
+	vec2_t boundsMin;
+	vec2_t boundsMax;
+	int lastDrawTag;
 } waterSim_t;
 
 void		R_WaterInit(void);
@@ -2126,6 +2126,7 @@ typedef struct shaderCommands_s
 } shaderCommands_t;
 
 extern	shaderCommands_t	tess;
+extern	const drawSurf_t	*backEndDrawSurf;
 
 void RB_BeginSurface(shader_t *shader, int fogNum, int cubemapIndex );
 void RB_EndSurface(void);

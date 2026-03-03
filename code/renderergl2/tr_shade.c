@@ -1831,6 +1831,10 @@ void RB_EndSurface( void ) {
 	//
 	// call off to shader specific tess end function
 	//
+	if (tess.shader->contentFlags & CONTENTS_WATER) {
+		R_CheckWaterSurface();
+	}
+
 	tess.currentStageIteratorFunc();
 
 	//
