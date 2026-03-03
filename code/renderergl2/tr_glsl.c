@@ -54,6 +54,8 @@ extern const char *fallbackShader_tonemap_vp;
 extern const char *fallbackShader_tonemap_fp;
 extern const char* fallbackShader_greyscale_vp;
 extern const char* fallbackShader_greyscale_fp;
+extern const char* fallbackShader_water_vp;
+extern const char* fallbackShader_water_fp;
 
 typedef struct uniformInfo_s
 {
@@ -158,7 +160,10 @@ static uniformInfo_t uniformsInfo[] =
 	{ "u_AlphaTest", GLSL_INT },
 
 	{ "u_BoneMatrix", GLSL_MAT16_BONEMATRIX },
-	{ "u_Greyscale", GLSL_FLOAT }
+	{ "u_Greyscale", GLSL_FLOAT },
+	{ "u_WaveOrigin", GLSL_VEC4 },
+	{ "u_WaveAmp", GLSL_FLOAT },
+	{ "u_WaveMap", GLSL_INT },
 };
 
 typedef enum
@@ -457,6 +462,14 @@ static int GLSL_LoadGPUShaderText(const char *name, const char *fallback,
 	if(shaderType == GL_VERTEX_SHADER)
 	{
 		Com_sprintf(filename, sizeof(filename), "glsl/%s_vp.glsl", name);
+	}
+	else if(shaderType == GL_TESS_CONTROL_SHADER)
+	{
+		Com_sprintf(filename, sizeof(filename), "glsl/%s_tc.glsl", name);
+	}
+	else if(shaderType == GL_TESS_EVALUATION_SHADER)
+	{
+		Com_sprintf(filename, sizeof(filename), "glsl/%s_te.glsl", name);
 	}
 	else
 	{
@@ -957,6 +970,90 @@ void GLSL_DeleteGPUShader(shaderProgram_t *program)
 	}
 }
 
+
+static int GLSL_InitWaterShader(shaderProgram_t *program, const char *name) {
+	char vpCode[32000], fpCode[32000], tcCode[32000], teCode[32000];
+	char *rawBuf = NULL;
+	int len;
+	// Load VP
+	len = ri.FS_ReadFile("glsl/water_vp.glsl", (void**)&rawBuf);
+	if (len <= 0 || !rawBuf) {
+		ri.Printf(PRINT_ALL, "Water: water_vp.glsl not found\n");
+		return 0;
+	}
+	Q_strncpyz(vpCode, rawBuf, sizeof(vpCode));
+	ri.FS_FreeFile(rawBuf); rawBuf = NULL;
+
+	// Load FP
+	len = ri.FS_ReadFile("glsl/water_fp.glsl", (void**)&rawBuf);
+	if (len <= 0 || !rawBuf) {
+		ri.Printf(PRINT_ALL, "Water: water_fp.glsl not found\n");
+		return 0;
+	}
+	Q_strncpyz(fpCode, rawBuf, sizeof(fpCode));
+	ri.FS_FreeFile(rawBuf); rawBuf = NULL;
+
+    // Load TC (has its own #version 460 core)
+	len = ri.FS_ReadFile("glsl/water_tc.glsl", (void**)&rawBuf);
+	if (len <= 0 || !rawBuf) {
+		ri.Printf(PRINT_ALL, "Water: water_tc.glsl not found, VP+FP only\n");
+		return GLSL_InitGPUShader2(program, name, ATTR_POSITION|ATTR_COLOR, vpCode, fpCode);
+	}
+	Q_strncpyz(tcCode, rawBuf, sizeof(tcCode));
+	ri.FS_FreeFile(rawBuf); rawBuf = NULL;
+
+    // Load TE (has its own #version 460 core)
+	len = ri.FS_ReadFile("glsl/water_te.glsl", (void**)&rawBuf);
+	if (len <= 0 || !rawBuf) {
+		ri.Printf(PRINT_ALL, "Water: water_te.glsl not found, VP+FP only\n");
+		return GLSL_InitGPUShader2(program, name, ATTR_POSITION|ATTR_COLOR, vpCode, fpCode);
+	}
+	Q_strncpyz(teCode, rawBuf, sizeof(teCode));
+	ri.FS_FreeFile(rawBuf); rawBuf = NULL;
+
+	// Compile all 4 stages
+	program->program = qglCreateProgram();
+	if (!GLSL_CompileGPUShader(program->program, &program->vertexShader,
+			vpCode, strlen(vpCode), GL_VERTEX_SHADER)) {
+		ri.Printf(PRINT_ALL, "Water: VP compile failed\n"); return 0;
+	}
+	if (!GLSL_CompileGPUShader(program->program, &program->fragmentShader,
+			fpCode, strlen(fpCode), GL_FRAGMENT_SHADER)) {
+		ri.Printf(PRINT_ALL, "Water: FP compile failed\n"); return 0;
+	}
+	if (!GLSL_CompileGPUShader(program->program, &program->tessControlShader,
+			tcCode, strlen(tcCode), GL_TESS_CONTROL_SHADER)) {
+		ri.Printf(PRINT_ALL, "Water: TC compile failed, VP+FP only\n");
+		return GLSL_InitGPUShader2(program, name, ATTR_POSITION|ATTR_COLOR, vpCode, fpCode);
+	}
+	if (!GLSL_CompileGPUShader(program->program, &program->tessEvalShader,
+			teCode, strlen(teCode), GL_TESS_EVALUATION_SHADER)) {
+		ri.Printf(PRINT_ALL, "Water: TE compile failed, VP+FP only\n");
+		return GLSL_InitGPUShader2(program, name, ATTR_POSITION|ATTR_COLOR, vpCode, fpCode);
+	}
+
+	qglBindAttribLocation(program->program, ATTR_INDEX_POSITION, "attr_Position");
+	qglBindAttribLocation(program->program, ATTR_INDEX_COLOR, "attr_Color");
+	GLSL_LinkProgram(program->program);
+
+	/* Print link log so we can see exactly what the driver says */
+	{
+		char infoLog[4096];
+		GLint linked = 0;
+		GLint logLen = 0;
+		qglGetProgramiv(program->program, GL_LINK_STATUS, &linked);
+		qglGetProgramiv(program->program, GL_INFO_LOG_LENGTH, &logLen);
+		if (logLen > 1) {
+			qglGetProgramInfoLog(program->program, sizeof(infoLog), NULL, infoLog);
+			ri.Printf(PRINT_ALL, "Water link log: %s\n", infoLog);
+		}
+		ri.Printf(PRINT_ALL, "Water shader link status: %s (program=%d)\n",
+			linked ? "SUCCESS" : "FAILED", program->program);
+		if (!linked) return 0;
+	}
+	return 1;
+}
+
 void GLSL_InitGPUShaders(void)
 {
 	int             startTime, endTime;
@@ -1050,6 +1147,7 @@ void GLSL_InitGPUShaders(void)
 	GLSL_FinishGPUShader(&tr.textureColorShader);
 
 	numEtcShaders++;
+
 
 	for (i = 0; i < FOGDEF_COUNT; i++)
 	{
@@ -1464,6 +1562,19 @@ void GLSL_InitGPUShaders(void)
 	GLSL_SetUniformInt(&tr.greyscaleShader, UNIFORM_TEXTUREMAP, TB_DIFFUSEMAP);
 	GLSL_FinishGPUShader(&tr.greyscaleShader);
 
+	numEtcShaders++;
+
+	if (!GLSL_InitWaterShader(&tr.waterShader, "water"))
+	{
+		ri.Error(ERR_FATAL, "Unable to load water shader");
+	}
+	ri.Printf(PRINT_ALL, "Water shader loaded with tessellation (all #version 460)\n");
+	GLSL_InitUniforms(&tr.waterShader);
+	GLSL_SetUniformInt(&tr.waterShader, UNIFORM_WAVEMAP, TB_WAVEMAP);
+	GLSL_SetUniformInt(&tr.waterShader, UNIFORM_SCREENIMAGEMAP, TB_COLORMAP);
+	GLSL_SetUniformInt(&tr.waterShader, UNIFORM_TEXTUREMAP, TB_LEVELSMAP);
+	GLSL_SetUniformInt(&tr.waterShader, UNIFORM_CUBEMAP, TB_CUBEMAP);
+	GLSL_FinishGPUShader(&tr.waterShader);
 	numEtcShaders++;
 
 	// GLSL 1.10+ or GL_OES_standard_derivatives extension are required for dFdx() and dFdy() GLSL functions

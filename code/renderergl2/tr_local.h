@@ -361,19 +361,20 @@ typedef struct {
 
 enum
 {
-	TB_COLORMAP    = 0,
-	TB_DIFFUSEMAP  = 0,
-	TB_LIGHTMAP    = 1,
-	TB_LEVELSMAP   = 1,
-	TB_SHADOWMAP3  = 1,
-	TB_NORMALMAP   = 2,
-	TB_DELUXEMAP   = 3,
-	TB_SHADOWMAP2  = 3,
-	TB_SPECULARMAP = 4,
-	TB_SHADOWMAP   = 5,
-	TB_CUBEMAP     = 6,
-	TB_SHADOWMAP4  = 6,
-	NUM_TEXTURE_BUNDLES = 7
+    TB_COLORMAP    = 0,
+    TB_DIFFUSEMAP  = 0,
+    TB_LIGHTMAP    = 1,
+    TB_LEVELSMAP   = 1,
+    TB_SHADOWMAP3  = 1,
+    TB_NORMALMAP   = 2,
+    TB_DELUXEMAP   = 3,
+    TB_SHADOWMAP2  = 3,
+    TB_SPECULARMAP = 4,
+    TB_SHADOWMAP   = 5,
+    TB_CUBEMAP     = 6,
+    TB_SHADOWMAP4  = 6,
+    TB_WAVEMAP     = 7,
+    NUM_TEXTURE_BUNDLES = 8
 };
 
 typedef enum
@@ -708,9 +709,12 @@ typedef enum
 
 	UNIFORM_BONEMATRIX,
 
-	UNIFORM_GREYSCALE,
+    UNIFORM_GREYSCALE,
+	UNIFORM_WAVEORIGIN,
+	UNIFORM_WAVEAMP,
+	UNIFORM_WAVEMAP,
 
-	UNIFORM_COUNT
+    UNIFORM_COUNT
 } uniform_t;
 
 // shaderProgram_t represents a pair of one
@@ -722,6 +726,8 @@ typedef struct shaderProgram_s
 	GLuint          program;
 	GLuint          vertexShader;
 	GLuint          fragmentShader;
+	GLuint          tessControlShader;
+	GLuint          tessEvalShader;
 	uint32_t        attribs;	// vertex array attributes
 
 	// uniform parameters
@@ -1616,8 +1622,9 @@ typedef struct {
 	shaderProgram_t shadowmaskShader;
 	shaderProgram_t ssaoShader;
 	shaderProgram_t depthBlurShader[4];
-	shaderProgram_t testcubeShader;
-	shaderProgram_t greyscaleShader;
+    shaderProgram_t testcubeShader;
+    shaderProgram_t greyscaleShader;
+	shaderProgram_t waterShader;
 
 
 	// -----------------------------------------
@@ -1988,6 +1995,35 @@ qboolean	R_GetEntityToken( char *buffer, int size );
 
 model_t		*R_AllocModel( void );
 
+// Water simulation
+#define WATER_GRID 64
+#define WATER_DAMPING 0.9995f
+
+typedef struct {
+    char shaderName[MAX_QPATH];
+    vec3_t origin;
+    float scale;
+    qboolean valid;
+    int cur;
+	float buf[2][WATER_GRID][WATER_GRID];
+	float mask[WATER_GRID][WATER_GRID];
+	GLuint waveTexture;
+    vec2_t boundsMin;
+    vec2_t boundsMax;
+} waterSim_t;
+
+void		R_WaterInit(void);
+void		R_UpdateAllWaterSims(void);
+waterSim_t	*R_CreateWaterSim(const char *shaderName, vec3_t origin, float scale);
+waterSim_t	*R_FindWaterSim(const char *shaderName);
+float		R_WaterSim_Height(waterSim_t *w, float wx, float wy);
+void		R_WaterSim_Normal(waterSim_t *w, float wx, float wy, vec3_t out);
+void		R_WaterSim_Disturb(waterSim_t *w, float wx, float wy, float strength);
+void		R_ApplyWaterDisplacement(void);
+void		R_CheckWaterSurface(void);
+int			R_WaterEnabled(void);
+void		RE_WaterImpact(const vec3_t origin, float strength);
+
 void    	R_Init( void );
 void		R_UpdateSubImage( image_t *image, byte *pic, int x, int y, int width, int height, GLenum picFormat );
 
@@ -2010,7 +2046,9 @@ skin_t	*R_GetSkinByHandle( qhandle_t hSkin );
 
 int R_ComputeLOD( trRefEntity_t *ent );
 
-const void *RB_TakeVideoFrameCmd( const void *data );
+ const void *RB_TakeVideoFrameCmd( const void *data );
+ // Water stage iterator forward declaration
+void RB_StageIteratorWater( void );
 
 //
 // tr_shader.c
