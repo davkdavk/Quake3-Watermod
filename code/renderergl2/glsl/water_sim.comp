@@ -20,16 +20,15 @@ void main() {
 
     if (coord.x >= size.x || coord.y >= size.y) return;
 
-    // Zero out edges to prevent "rubber-band" bouncing
-    if (coord.x <= 0 || coord.y <= 0 || coord.x >= size.x - 1 || coord.y >= size.y - 1) {
-        imageStore(u_WaterPrev, coord, vec4(0.0));
-        return;
-    }
+    int xm1 = (coord.x + size.x - 1) % size.x;
+    int xp1 = (coord.x + 1) % size.x;
+    int ym1 = (coord.y + size.y - 1) % size.y;
+    int yp1 = (coord.y + 1) % size.y;
 
-    float up = imageLoad(u_WaterCur, coord + ivec2(0, 1)).r;
-    float down = imageLoad(u_WaterCur, coord + ivec2(0, -1)).r;
-    float left = imageLoad(u_WaterCur, coord + ivec2(-1, 0)).r;
-    float right = imageLoad(u_WaterCur, coord + ivec2(1, 0)).r;
+    float up = imageLoad(u_WaterCur, ivec2(coord.x, yp1)).r;
+    float down = imageLoad(u_WaterCur, ivec2(coord.x, ym1)).r;
+    float left = imageLoad(u_WaterCur, ivec2(xm1, coord.y)).r;
+    float right = imageLoad(u_WaterCur, ivec2(xp1, coord.y)).r;
     float prev = imageLoad(u_WaterPrev, coord).r;
 
     // Laplacian + Wave Equation

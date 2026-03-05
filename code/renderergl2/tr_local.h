@@ -1858,7 +1858,6 @@ extern  cvar_t  *r_water_scale;
 extern  cvar_t  *r_water_tension;
 extern  cvar_t  *r_water_damping;
 extern  cvar_t  *r_water_wind;
-extern  cvar_t  *r_water_debug_red;
 extern  cvar_t  *r_water_enable_wind;
 extern  cvar_t  *r_water_enable_disp;
 

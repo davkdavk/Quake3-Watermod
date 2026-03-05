@@ -36,12 +36,15 @@ void main() {
     float edge = color.a;
 
     vec2 size = vec2(u_WaveOrigin.z, u_WaveOrigin.w);
+    float tile = max(size.x, size.y) / 512.0;
+    tile = max(tile, 1.0);
     vec2 simUV = (pos.xy - u_WaveOrigin.xy) / size;
+    simUV = fract(simUV * tile);
     vec2 tileUV = pos.xy / 24.0;
     float ripple = texture(u_RippleMap, clamp(simUV, 0.001, 0.999)).r;
 
     // Scale the ripple height
-    float disp = ripple * u_Params2.x * 20.0 * edge;
+    float disp = ripple * u_Params2.x * 80.0 * edge;
     pos.z += disp;
     float waterPlaneZ = pos.z - disp;
     pos.z = clamp(pos.z, waterPlaneZ - 2.0, waterPlaneZ + 6.0);

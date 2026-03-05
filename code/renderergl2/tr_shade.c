@@ -1833,29 +1833,8 @@ void RB_EndSurface( void ) {
 	//
 	// call off to shader specific tess end function
 	//
-	{
-		static int waterDbgCount = 0;
-		if (waterDbgCount < 200) {
-			FILE *dbg = fopen("/home/davey/ioq3/build/Release/testmod/water_debug.txt", "a");
-			if (dbg) {
-				fprintf(dbg, "RB_EndSurface: shader=%s contentFlags=0x%x\n",
-					tess.shader->name, tess.shader->contentFlags);
-				fclose(dbg);
-				waterDbgCount++;
-			}
-		}
-	}
-	{
-		FILE *dbg = fopen("/tmp/shader_debug.txt", "a");
-		if (dbg) {
-			fprintf(dbg, "SHADER: %s flags=%d\n",
-				tess.shader->name, tess.shader->contentFlags);
-			fclose(dbg);
-		}
-	}
 	if ((tess.shader->contentFlags & CONTENTS_WATER) ||
-		strstr(tess.shader->name, "liquids/") || strstr(tess.shader->name, "water") ||
-		strstr(tess.shader->name, "pool") || strstr(tess.shader->name, "clear")) {
+		strstr(tess.shader->name, "liquids/")) {
 		R_CheckWaterSurface();
 	}
 
