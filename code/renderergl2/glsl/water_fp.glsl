@@ -3,56 +3,89 @@
 in vec4 var_WorldPos;
 in vec3 var_Normal;
 in vec2 var_DiffuseTex;
+in vec2 var_SimTex;
+in float var_WaveHeight;
 
 uniform sampler2D u_WaveMap;
 uniform sampler2D u_ScreenImageMap;
+uniform sampler2D u_ScreenDepthMap;
 uniform samplerCube u_CubeMap;
 uniform vec4 u_ViewInfo;
 uniform vec3 u_ViewOrigin;
 uniform vec4 u_WaveOrigin;
-uniform float u_Time;
+layout(std140, binding = 0) uniform WaterParams {
+    vec4 u_Params0;
+    vec4 u_Params1;
+    vec4 u_Params2;
+    vec4 u_Params3;
+};
 
 out vec4 out_Color;
 
 void main() {
-    vec2 waveUV = clamp(var_DiffuseTex, 0.001, 0.999);
-    float waveSim = texture(u_WaveMap, waveUV).r;
+    float waveSim = texture(u_WaveMap, var_SimTex).r;
 
-    vec3 normal = normalize(var_Normal + vec3(waveSim * 0.1, waveSim * 0.1, 0.0));
+    vec2 rippleUV = var_DiffuseTex * 6.0;
+    float ripple = sin(rippleUV.x + waveSim * 6.0) * sin(rippleUV.y - waveSim * 6.0);
+    vec3 normal = normalize(var_Normal + vec3(waveSim * 0.1, waveSim * 0.1, 0.0) + vec3(ripple * 0.08, ripple * 0.08, 0.0));
     vec3 eye = normalize(u_ViewOrigin - var_WorldPos.xyz);
 
     float NdotV = clamp(dot(eye, normal), 0.0, 1.0);
-    float fresnel = pow(1.0 - NdotV, 2.0) * 0.25;
+    float fresnel = pow(1.0 - NdotV, 5.0) * 0.5;
+
+    vec3 lightDir = normalize(vec3(100.0, 500.0, 100.0));
+    vec3 reflectDir = reflect(-lightDir, normal);
+    float spec = pow(max(0.0, dot(normal, eye)), 180.0) * 2.0;
 
     vec2 screenUV = gl_FragCoord.xy / u_ViewInfo.xy;
-    vec2 refractUV = clamp(screenUV + var_Normal.xy * 0.005, 0.02, 0.98);
+    // Skip refraction when underwater
+    bool underwater = u_ViewOrigin.z < var_WorldPos.z;
+    vec2 refractUV = underwater ? screenUV :
+        clamp(screenUV + var_Normal.xy * 0.005, 0.02, 0.98);
 
-    float edgeDist = min(var_DiffuseTex.x, min(1.0 - var_DiffuseTex.x, min(var_DiffuseTex.y, 1.0 - var_DiffuseTex.y)));
+    float edgeDist = min(var_SimTex.x, min(1.0 - var_SimTex.x, min(var_SimTex.y, 1.0 - var_SimTex.y)));
     float edgeMask = smoothstep(0.0, 0.03, edgeDist);
     refractUV = mix(screenUV, refractUV, edgeMask);
     vec3 refractColor = texture(u_ScreenImageMap, refractUV).rgb;
-
-    vec2 causticUV = var_WorldPos.xy * 0.06 + var_Normal.xy * 0.5;
-    float ct = u_Time * 0.6;
-    float caustic = sin(causticUV.x + ct) * sin(causticUV.y - ct * 1.3);
-    caustic += sin(causticUV.x * 1.7 - ct * 0.8) * sin(causticUV.y * 1.3 + ct * 1.1);
-    caustic = caustic * 0.5 + 0.5;
-    caustic = smoothstep(0.35, 0.85, caustic);
-    caustic *= edgeMask;
-    vec3 causticColor = vec3(0.18, 0.42, 0.6) * caustic;
 
     vec3 deep    = vec3(0.02, 0.10, 0.28);
     vec3 shallow = vec3(0.15, 0.45, 0.75);
     vec3 reflect = vec3(0.65, 0.85, 1.0);
 
-    float waveCrest = clamp(waveSim * 2.0 + dot(var_Normal, vec3(0.0, 0.0, 1.0)) * 0.5, 0.0, 1.0);
-    vec3 color = mix(shallow, deep, waveCrest * 0.5);
-    color = mix(color, reflect, fresnel);
+    float sceneDepth = texture(u_ScreenDepthMap, screenUV).r;
+    float thickness = clamp((sceneDepth - gl_FragCoord.z) * 500.0, 0.0, 1.0);
+    vec3 transmission = exp(-vec3(2.2, 1.6, 1.0) * thickness);
 
-    float causticStrength = 0.26 * (1.0 - waveCrest);
-    vec3 through = refractColor + causticColor;
-    color = mix(color, through, causticStrength);
+    vec2 rippleUV2 = var_DiffuseTex * 4.5;
+    float rippleH = 0.0;
+    rippleH += sin(rippleUV2.x * 1.6 + u_ViewOrigin.x * 0.02) * 0.5 + 0.5;
+    rippleH += sin(rippleUV2.y * 1.9 + u_ViewOrigin.y * 0.02) * 0.5 + 0.5;
+    rippleH = clamp(rippleH * 0.5, 0.0, 1.0);
 
-    float alpha = 0.55 + fresnel * 0.15;
-    out_Color = vec4(color, alpha);
+    float waveCrest = clamp(waveSim * 0.8 + abs(var_WaveHeight) * 0.03, 0.0, 1.0);
+    float waveGrad = clamp(waveSim * 0.4 + abs(var_WaveHeight) * 0.08, 0.0, 1.0);
+    waveGrad = waveGrad * waveGrad * (3.0 - 2.0 * waveGrad);
+
+    vec3 baseColor = mix(deep, shallow, transmission);
+    if (u_Params0.y == 1.0) {
+        vec3 rippleTint = mix(vec3(0.12, 0.45, 0.72), vec3(0.28, 0.78, 0.9), waveGrad);
+        baseColor = mix(baseColor, rippleTint, 0.5);
+    } else if (u_Params0.y == 2.0) {
+        float crest = smoothstep(0.55, 0.95, waveGrad);
+        vec3 crestTint = vec3(0.35, 0.85, 0.95);
+        baseColor = mix(baseColor, crestTint, crest * 0.7);
+    } else if (u_Params0.y == 3.0) {
+        float slope = clamp(length(var_Normal.xy) * 3.0, 0.0, 1.0);
+        vec3 slopeTint = mix(vec3(0.10, 0.42, 0.7), vec3(0.25, 0.8, 0.9), slope);
+        baseColor = mix(baseColor, slopeTint, 0.6);
+    } else {
+        baseColor = mix(shallow, deep, waveCrest * 0.2);
+    }
+
+    float alpha = mix(0.4, 0.95, thickness) * clamp(u_Params0.x, 0.0, 1.0);
+    vec3 finalColor = baseColor + spec;
+    finalColor = mix(finalColor, reflect, fresnel * (0.6 + rippleH * 0.8));
+    finalColor = mix(finalColor, refractColor, 0.12);
+    out_Color = vec4(finalColor, alpha);
+
 }

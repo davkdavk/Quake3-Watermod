@@ -75,6 +75,10 @@ QGL_1_3_PROCS;
 QGL_1_5_PROCS;
 QGL_2_0_PROCS;
 QGL_3_0_PROCS;
+QGL_3_1_PROCS;
+QGL_4_0_PROCS;
+QGL_4_2_PROCS;
+QGL_4_3_PROCS;
 QGL_ARB_occlusion_query_PROCS;
 QGL_ARB_framebuffer_object_PROCS;
 QGL_ARB_vertex_array_object_PROCS;
@@ -342,6 +346,18 @@ static qboolean GLimp_GetProcAddresses( qboolean fixedFunction ) {
 		QGL_3_0_PROCS;
 	}
 
+	if ( QGL_VERSION_ATLEAST( 3, 1 ) ) {
+		QGL_3_1_PROCS;
+	}
+
+	if ( QGL_VERSION_ATLEAST( 4, 2 ) ) {
+		QGL_4_2_PROCS;
+	}
+
+	if ( QGL_VERSION_ATLEAST( 4, 3 ) ) {
+		QGL_4_3_PROCS;
+	}
+
 #undef GLE
 
 	return success;
@@ -372,6 +388,10 @@ static void GLimp_ClearProcAddresses( void ) {
 	QGL_1_5_PROCS;
 	QGL_2_0_PROCS;
 	QGL_3_0_PROCS;
+	QGL_3_1_PROCS;
+	QGL_4_0_PROCS;
+	QGL_4_2_PROCS;
+	QGL_4_3_PROCS;
 	QGL_ARB_occlusion_query_PROCS;
 	QGL_ARB_framebuffer_object_PROCS;
 	QGL_ARB_vertex_array_object_PROCS;

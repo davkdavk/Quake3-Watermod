@@ -164,6 +164,9 @@ static uniformInfo_t uniformsInfo[] =
 	{ "u_WaveOrigin", GLSL_VEC4 },
 	{ "u_WaveAmp", GLSL_FLOAT },
 	{ "u_WaveMap", GLSL_INT },
+	{ "u_RippleMap", GLSL_INT },
+	{ "u_WaterAlpha", GLSL_FLOAT },
+	{ "u_WaterStyle", GLSL_INT },
 };
 
 typedef enum
@@ -1054,6 +1057,39 @@ static int GLSL_InitWaterShader(shaderProgram_t *program, const char *name) {
 	return 1;
 }
 
+static int GLSL_InitWaterSimShader(void) {
+	char compCode[32000];
+	char *rawBuf = NULL;
+	int len;
+
+	len = ri.FS_ReadFile("glsl/water_sim.comp", (void**)&rawBuf);
+	if (len <= 0 || !rawBuf) {
+		ri.Printf(PRINT_ALL, "Water: water_sim.comp not found\n");
+		return 0;
+	}
+	Q_strncpyz(compCode, rawBuf, sizeof(compCode));
+	ri.FS_FreeFile(rawBuf);
+
+	tr.waterSimProgram = qglCreateProgram();
+	if (!GLSL_CompileGPUShader(tr.waterSimProgram, &tr.waterSimShader,
+			compCode, strlen(compCode), GL_COMPUTE_SHADER)) {
+		ri.Printf(PRINT_ALL, "Water: compute compile failed\n");
+		return 0;
+	}
+
+	GLSL_LinkProgram(tr.waterSimProgram);
+	{
+		GLint timeLoc = qglGetUniformLocation(tr.waterSimProgram, "u_Time");
+		if (timeLoc >= 0) {
+			qglUseProgram(tr.waterSimProgram);
+			qglUniform1f(timeLoc, 0.0f);
+			qglUseProgram(0);
+		}
+	}
+
+	return 1;
+}
+
 void GLSL_InitGPUShaders(void)
 {
 	int             startTime, endTime;
@@ -1571,11 +1607,33 @@ void GLSL_InitGPUShaders(void)
 	ri.Printf(PRINT_ALL, "Water shader loaded with tessellation (all #version 460)\n");
 	GLSL_InitUniforms(&tr.waterShader);
 	GLSL_SetUniformInt(&tr.waterShader, UNIFORM_WAVEMAP, TB_WAVEMAP);
+	GLSL_SetUniformInt(&tr.waterShader, UNIFORM_RIPPLEMAP, TB_RIPPLEMAP);
 	GLSL_SetUniformInt(&tr.waterShader, UNIFORM_SCREENIMAGEMAP, TB_COLORMAP);
 	GLSL_SetUniformInt(&tr.waterShader, UNIFORM_TEXTUREMAP, TB_LEVELSMAP);
 	GLSL_SetUniformInt(&tr.waterShader, UNIFORM_CUBEMAP, TB_CUBEMAP);
+	{
+		GLuint blockIndex = qglGetUniformBlockIndex(tr.waterShader.program, "WaterParams");
+		if (blockIndex != GL_INVALID_INDEX) {
+			qglUniformBlockBinding(tr.waterShader.program, blockIndex, WATER_UBO_BINDING);
+		}
+	}
 	GLSL_FinishGPUShader(&tr.waterShader);
 	numEtcShaders++;
+
+	if (QGL_VERSION_ATLEAST(4, 3) && !GLSL_InitWaterSimShader())
+	{
+		ri.Printf(PRINT_ALL, "Water: compute shader not available\n");
+	}
+	else if (QGL_VERSION_ATLEAST(4, 3))
+	{
+		GLuint blockIndex = qglGetUniformBlockIndex(tr.waterSimProgram, "WaterParams");
+		if (blockIndex != GL_INVALID_INDEX) {
+			qglUniformBlockBinding(tr.waterSimProgram, blockIndex, WATER_UBO_BINDING);
+		}
+		if (!tr.waterUbo) {
+			qglGenBuffers(1, &tr.waterUbo);
+		}
+	}
 
 	// GLSL 1.10+ or GL_OES_standard_derivatives extension are required for dFdx() and dFdy() GLSL functions
 	if (glRefConfig.glslMajorVersion > 1 || (glRefConfig.glslMajorVersion == 1 && glRefConfig.glslMinorVersion >= 10)
@@ -1705,6 +1763,21 @@ void GLSL_ShutdownGPUShaders(void)
 
 	for ( i = 0; i < 4; i++)
 		GLSL_DeleteGPUShader(&tr.depthBlurShader[i]);
+
+	if (tr.waterSimProgram) {
+		if (tr.waterSimShader) {
+			qglDetachShader(tr.waterSimProgram, tr.waterSimShader);
+			qglDeleteShader(tr.waterSimShader);
+			tr.waterSimShader = 0;
+		}
+		qglDeleteProgram(tr.waterSimProgram);
+		tr.waterSimProgram = 0;
+	}
+
+	if (tr.waterUbo) {
+		qglDeleteBuffers(1, &tr.waterUbo);
+		tr.waterUbo = 0;
+	}
 }
 
 

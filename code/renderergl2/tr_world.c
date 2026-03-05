@@ -20,6 +20,7 @@ Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA  02110-1301  USA
 ===========================================================================
 */
 #include "tr_local.h"
+#include <string.h>
 
 
 
@@ -159,7 +160,9 @@ static int R_DlightSurface( msurface_t *surf, int dlightBits ) {
 	int         i;
 	dlight_t    *dl;
 
-	if (surf->shader && (surf->shader->contentFlags & CONTENTS_WATER)) {
+	if (surf->shader && (surf->shader->contentFlags & CONTENTS_WATER ||
+		strstr(surf->shader->name, "liquids/") || strstr(surf->shader->name, "water") ||
+		strstr(surf->shader->name, "pool") || strstr(surf->shader->name, "clear"))) {
 		return 0;
 	}
 	

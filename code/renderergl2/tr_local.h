@@ -43,6 +43,10 @@ QGL_1_3_PROCS;
 QGL_1_5_PROCS;
 QGL_2_0_PROCS;
 QGL_3_0_PROCS;
+QGL_3_1_PROCS;
+QGL_4_0_PROCS;
+QGL_4_2_PROCS;
+QGL_4_3_PROCS;
 QGL_ARB_occlusion_query_PROCS;
 QGL_ARB_framebuffer_object_PROCS;
 QGL_ARB_vertex_array_object_PROCS;
@@ -372,9 +376,10 @@ enum
     TB_SPECULARMAP = 4,
     TB_SHADOWMAP   = 5,
     TB_CUBEMAP     = 6,
-    TB_SHADOWMAP4  = 6,
-    TB_WAVEMAP     = 7,
-    NUM_TEXTURE_BUNDLES = 8
+	TB_SHADOWMAP4  = 6,
+	TB_WAVEMAP     = 7,
+	TB_RIPPLEMAP   = 8,
+	NUM_TEXTURE_BUNDLES = 9
 };
 
 typedef enum
@@ -713,6 +718,9 @@ typedef enum
 	UNIFORM_WAVEORIGIN,
 	UNIFORM_WAVEAMP,
 	UNIFORM_WAVEMAP,
+	UNIFORM_RIPPLEMAP,
+	UNIFORM_WATERALPHA,
+	UNIFORM_WATERSTYLE,
 
     UNIFORM_COUNT
 } uniform_t;
@@ -1625,6 +1633,9 @@ typedef struct {
     shaderProgram_t testcubeShader;
     shaderProgram_t greyscaleShader;
 	shaderProgram_t waterShader;
+	GLuint				waterSimProgram;
+	GLuint				waterSimShader;
+	GLuint				waterUbo;
 
 
 	// -----------------------------------------
@@ -1841,6 +1852,15 @@ extern  cvar_t  *r_shadowCascadeZNear;
 extern  cvar_t  *r_shadowCascadeZFar;
 extern  cvar_t  *r_shadowCascadeZBias;
 extern  cvar_t  *r_ignoreDstAlpha;
+extern  cvar_t  *r_waterAlpha;
+extern  cvar_t  *r_waterStyle;
+extern  cvar_t  *r_water_scale;
+extern  cvar_t  *r_water_tension;
+extern  cvar_t  *r_water_damping;
+extern  cvar_t  *r_water_wind;
+extern  cvar_t  *r_water_debug_red;
+extern  cvar_t  *r_water_enable_wind;
+extern  cvar_t  *r_water_enable_disp;
 
 extern	cvar_t	*r_greyscale;
 
@@ -1996,20 +2016,38 @@ qboolean	R_GetEntityToken( char *buffer, int size );
 model_t		*R_AllocModel( void );
 
 // Water simulation
-#define WATER_GRID 64
+#define WATER_GRID 256
 #define WATER_DAMPING 0.9995f
+#define WATER_UBO_BINDING 0
 
 typedef struct {
-    char shaderName[MAX_QPATH];
-    vec3_t origin;
-    float scale;
-    qboolean valid;
-    int cur;
+	vec2_t uv;
+	float strength;
+	qboolean pending;
+} waterHit_t;
+
+typedef struct {
+	float slot0[4];
+	float slot1[4];
+	float slot2[4];
+	float slot3[4];
+} waterParams_t;
+
+typedef struct {
+	char shaderName[MAX_QPATH];
+	vec3_t origin;
+	float scale;
+	qboolean valid;
+	int cur;
 	float buf[2][WATER_GRID][WATER_GRID];
 	GLuint waveTexture;
+	GLuint rippleTex[2];
+	int rippleCur;
+	waterHit_t hit;
 	vec2_t boundsMin;
 	vec2_t boundsMax;
 	int lastDrawTag;
+	qboolean wasInWater;
 } waterSim_t;
 
 void		R_WaterInit(void);
@@ -2023,6 +2061,7 @@ void		R_ApplyWaterDisplacement(void);
 void		R_CheckWaterSurface(void);
 int			R_WaterEnabled(void);
 void		RE_WaterImpact(const vec3_t origin, float strength);
+qboolean	R_WaterSim_WorldToUV(const waterSim_t *w, const vec3_t origin, vec2_t outUV);
 
 void    	R_Init( void );
 void		R_UpdateSubImage( image_t *image, byte *pic, int x, int y, int width, int height, GLenum picFormat );

@@ -304,6 +304,10 @@ void	trap_R_RemapShader( const char *oldShader, const char *newShader, const cha
 	syscall( CG_R_REMAP_SHADER, oldShader, newShader, timeOffset );
 }
 
+void	trap_R_WaterImpact( const vec3_t origin, float strength ) {
+	syscall( CG_R_WATERIMPACT, origin, PASSFLOAT(strength) );
+}
+
 void		trap_GetGlconfig( glconfig_t *glconfig ) {
 	syscall( CG_GETGLCONFIG, glconfig );
 }

@@ -7,6 +7,8 @@ in vec4 var_Color[];
 out vec4 tc_WorldPos[];
 out vec4 tc_Color[];
 
+uniform vec3 u_ViewOrigin;
+
 void main() {
     tc_WorldPos[gl_InvocationID] = var_WorldPos[gl_InvocationID];
     tc_Color[gl_InvocationID] = var_Color[gl_InvocationID];

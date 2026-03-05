@@ -164,6 +164,15 @@ cvar_t  *r_shadowCascadeZNear;
 cvar_t  *r_shadowCascadeZFar;
 cvar_t  *r_shadowCascadeZBias;
 cvar_t  *r_ignoreDstAlpha;
+cvar_t  *r_waterAlpha;
+cvar_t  *r_waterStyle;
+cvar_t  *r_water_scale;
+cvar_t  *r_water_tension;
+cvar_t  *r_water_damping;
+cvar_t  *r_water_wind;
+cvar_t  *r_water_debug_red;
+cvar_t  *r_water_enable_wind;
+cvar_t  *r_water_enable_disp;
 
 cvar_t	*r_ignoreGLErrors;
 cvar_t	*r_logFile;
@@ -1338,6 +1347,19 @@ void R_Register( void )
 	r_shadowCascadeZFar = ri.Cvar_Get( "r_shadowCascadeZFar", "1024", CVAR_ARCHIVE | CVAR_LATCH );
 	r_shadowCascadeZBias = ri.Cvar_Get( "r_shadowCascadeZBias", "0", CVAR_ARCHIVE | CVAR_LATCH );
 	r_ignoreDstAlpha = ri.Cvar_Get( "r_ignoreDstAlpha", "1", CVAR_ARCHIVE | CVAR_LATCH );
+	r_waterAlpha = ri.Cvar_Get( "r_waterAlpha", "0.55", CVAR_ARCHIVE );
+	r_waterStyle = ri.Cvar_Get( "r_waterStyle", "1", CVAR_ARCHIVE );
+	r_water_scale = ri.Cvar_Get( "r_water_scale", "0.40", CVAR_ARCHIVE );
+	r_water_tension = ri.Cvar_Get( "r_water_tension", "0.48", CVAR_ARCHIVE );
+	r_water_damping = ri.Cvar_Get( "r_water_damping", "0.994", CVAR_ARCHIVE );
+	r_water_wind = ri.Cvar_Get( "r_water_wind", "1.0", CVAR_ARCHIVE );
+	r_water_debug_red = ri.Cvar_Get( "r_water_debug_red", "0", 0 );
+	r_water_enable_wind = ri.Cvar_Get( "r_water_enable_wind", "1", CVAR_ARCHIVE );
+	r_water_enable_disp = ri.Cvar_Get( "r_water_enable_disp", "1", CVAR_ARCHIVE );
+	r_water_scale = ri.Cvar_Get( "r_water_scale", "0.40", CVAR_ARCHIVE );
+	r_water_tension = ri.Cvar_Get( "r_water_tension", "0.48", CVAR_ARCHIVE );
+	r_water_damping = ri.Cvar_Get( "r_water_damping", "0.994", CVAR_ARCHIVE );
+	r_water_wind = ri.Cvar_Get( "r_water_wind", "1.0", CVAR_ARCHIVE );
 
 	//
 	// temporary latched variables that can only change over a restart
@@ -1711,6 +1733,7 @@ refexport_t *GetRefAPI ( int apiVersion, refimport_t *rimp ) {
 	re.inPVS = R_inPVS;
 
 	re.TakeVideoFrame = RE_TakeVideoFrame;
+	re.WaterImpact = RE_WaterImpact;
 
 	return &re;
 }

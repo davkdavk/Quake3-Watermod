@@ -1,0 +1,57 @@
+#version 460 core
+
+layout(local_size_x = 8, local_size_y = 8, local_size_z = 1) in;
+
+layout(r32f, binding = 0) uniform image2D u_WaterPrev;
+layout(r32f, binding = 1) uniform image2D u_WaterCur;
+
+uniform float u_Time;
+
+layout(std140, binding = 0) uniform WaterParams {
+    vec4 u_Params0;
+    vec4 u_Params1;
+    vec4 u_Params2;
+    vec4 u_Params3;
+};
+
+void main() {
+    ivec2 size = imageSize(u_WaterCur);
+    ivec2 coord = ivec2(gl_GlobalInvocationID.xy);
+
+    if (coord.x >= size.x || coord.y >= size.y) return;
+
+    // Zero out edges to prevent "rubber-band" bouncing
+    if (coord.x <= 0 || coord.y <= 0 || coord.x >= size.x - 1 || coord.y >= size.y - 1) {
+        imageStore(u_WaterPrev, coord, vec4(0.0));
+        return;
+    }
+
+    float up = imageLoad(u_WaterCur, coord + ivec2(0, 1)).r;
+    float down = imageLoad(u_WaterCur, coord + ivec2(0, -1)).r;
+    float left = imageLoad(u_WaterCur, coord + ivec2(-1, 0)).r;
+    float right = imageLoad(u_WaterCur, coord + ivec2(1, 0)).r;
+    float prev = imageLoad(u_WaterPrev, coord).r;
+
+    // Laplacian + Wave Equation
+    float avg = (up + down + left + right) * u_Params2.y;
+    float next = (avg - prev) * u_Params2.z;
+
+    if (u_Params3.y > 0.5) {
+        float freq = 0.08;
+        float w1 = sin(coord.x * freq * 1.0 + coord.y * freq * 0.3 + u_Time * 3.1);
+        float w2 = sin(coord.x * freq * 0.4 + coord.y * freq * 1.1 + u_Time * 2.7);
+        float w3 = sin(coord.x * freq * 0.7 - coord.y * freq * 0.8 + u_Time * 4.3);
+        float w4 = sin(-coord.x * freq * 0.3 + coord.y * freq * 0.6 + u_Time * 1.9);
+        float rake = (w1 + w2 + w3 + w4) * 0.25;
+        next += rake * (u_Params2.w * 0.02);
+    }
+
+    // Interaction (Player Hit)
+    vec2 uv = vec2(coord) / vec2(size);
+    float dist = length(uv - u_Params1.xy);
+    if (dist < 0.15) {
+        next += u_Params0.z * smoothstep(0.15, 0.0, dist);
+    }
+
+    imageStore(u_WaterPrev, coord, vec4(next, 0.0, 0.0, 0.0));
+}

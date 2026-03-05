@@ -105,6 +105,7 @@ extern void (APIENTRYP qglUnlockArraysEXT) (void);
 	GLE(void, ClearDepth, GLclampd depth) \
 	GLE(void, DepthRange, GLclampd near_val, GLclampd far_val) \
 	GLE(void, DrawBuffer, GLenum mode) \
+	GLE(void, GetTexImage, GLenum target, GLint level, GLenum format, GLenum type, GLvoid *pixels) \
 	GLE(void, PolygonMode, GLenum face, GLenum mode) \
 
 // OpenGL 1.0/1.1 but not OpenGL 3.2 core profile or OpenGL ES 1.x
@@ -241,6 +242,25 @@ extern void (APIENTRYP qglUnlockArraysEXT) (void);
 #define QGL_3_0_PROCS \
 	GLE(const GLubyte *, GetStringi, GLenum name, GLuint index) \
 
+// OpenGL 3.1 specific
+#define QGL_3_1_PROCS \
+	GLE(void, BindBufferBase, GLenum target, GLuint index, GLuint buffer) \
+	GLE(GLuint, GetUniformBlockIndex, GLuint program, const GLchar *uniformBlockName) \
+	GLE(void, UniformBlockBinding, GLuint program, GLuint uniformBlockIndex, GLuint uniformBlockBinding) \
+
+// OpenGL 4.0 specific
+#define QGL_4_0_PROCS \
+	GLE(void, PatchParameteri, GLenum pname, GLint value) \
+
+// OpenGL 4.2 specific
+#define QGL_4_2_PROCS \
+	GLE(void, BindImageTexture, GLuint unit, GLuint texture, GLint level, GLboolean layered, GLint layer, GLenum access, GLenum format) \
+	GLE(void, MemoryBarrier, GLbitfield barriers) \
+
+// OpenGL 4.3 specific
+#define QGL_4_3_PROCS \
+	GLE(void, DispatchCompute, GLuint num_groups_x, GLuint num_groups_y, GLuint num_groups_z) \
+
 // GL_ARB_framebuffer_object, built-in to OpenGL 3.0
 #define QGL_ARB_framebuffer_object_PROCS \
 	GLE(void, BindRenderbuffer, GLenum target, GLuint renderbuffer) \
@@ -324,6 +344,10 @@ QGL_1_3_PROCS;
 QGL_1_5_PROCS;
 QGL_2_0_PROCS;
 QGL_3_0_PROCS;
+QGL_3_1_PROCS;
+QGL_4_0_PROCS;
+QGL_4_2_PROCS;
+QGL_4_3_PROCS;
 QGL_ARB_occlusion_query_PROCS;
 QGL_ARB_framebuffer_object_PROCS;
 QGL_ARB_vertex_array_object_PROCS;

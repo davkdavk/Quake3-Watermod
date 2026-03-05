@@ -1753,6 +1753,7 @@ void CG_MissileHitWall( int weapon, int clientNum, vec3_t origin, vec3_t dir, im
 	int				duration;
 	vec3_t			sprOrg;
 	vec3_t			sprVel;
+	int				contents;
 
 	mod = 0;
 	shader = 0;
@@ -1764,6 +1765,10 @@ void CG_MissileHitWall( int weapon, int clientNum, vec3_t origin, vec3_t dir, im
 	// set defaults
 	isSprite = qfalse;
 	duration = 600;
+	contents = CG_PointContents( origin, 0 );
+	if ( contents & CONTENTS_WATER ) {
+		trap_R_WaterImpact( origin, 1.0f );
+	}
 
 	switch ( weapon ) {
 	default:
@@ -1979,7 +1984,7 @@ CG_ShotgunPellet
 */
 static void CG_ShotgunPellet( vec3_t start, vec3_t end, int skipNum ) {
 	trace_t		tr;
-	int sourceContentType, destContentType;
+    int sourceContentType, destContentType;
 
 	CG_Trace( &tr, start, NULL, NULL, end, skipNum, MASK_SHOT );
 
@@ -2249,7 +2254,8 @@ void CG_Bullet( vec3_t end, int sourceEntityNum, vec3_t normal, qboolean flesh, 
 		}
 	}
 
-	// impact splash and mark
+    destContentType = CG_PointContents( end, 0 );
+    // impact splash and mark
 	if ( flesh ) {
 		CG_Bleed( end, fleshEntityNum );
 	} else {

@@ -676,6 +676,9 @@ intptr_t CL_CgameSystemCalls( intptr_t *args ) {
 	case CG_R_REMAP_SHADER:
 		re.RemapShader( VMA(1), VMA(2), VMA(3) );
 		return 0;
+	case CG_R_WATERIMPACT:
+		re.WaterImpact( VMA(1), VMF(2) );
+		return 0;
 
 /*
 	case CG_LOADCAMERA:
@@ -1077,6 +1080,5 @@ void CL_SetCGameTime( void ) {
 	}
 
 }
-
 
 
