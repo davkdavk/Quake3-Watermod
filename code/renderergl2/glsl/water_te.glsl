@@ -30,24 +30,21 @@ void main() {
                gl_TessCoord.y * tc_WorldPos[1] +
                gl_TessCoord.z * tc_WorldPos[2];
 
+    pos.z -= 10.0;
+
     vec4 color = gl_TessCoord.x * tc_Color[0] +
                  gl_TessCoord.y * tc_Color[1] +
                  gl_TessCoord.z * tc_Color[2];
-    float edge = color.a;
-
     vec2 size = vec2(u_WaveOrigin.z, u_WaveOrigin.w);
-    float tile = max(size.x, size.y) / 512.0;
-    tile = max(tile, 1.0);
     vec2 simUV = (pos.xy - u_WaveOrigin.xy) / size;
-    simUV = fract(simUV * tile);
-    vec2 tileUV = pos.xy / 24.0;
+    float edgeDist = min(simUV.x, min(1.0 - simUV.x, min(simUV.y, 1.0 - simUV.y)));
+    float edge = smoothstep(0.0, 0.03, edgeDist);
     float ripple = texture(u_RippleMap, clamp(simUV, 0.001, 0.999)).r;
 
     // Scale the ripple height
-    float disp = ripple * u_Params2.x * 80.0 * edge;
-    pos.z += disp;
-    float waterPlaneZ = pos.z - disp;
-    pos.z = clamp(pos.z, waterPlaneZ - 2.0, waterPlaneZ + 6.0);
+    float baseZ = pos.z;  // original water plane Z before displacement
+    float disp = ripple * u_Params2.x * 8.0 * edge;
+    pos.z = baseZ + disp;
 
     vec2 texel = 1.0 / vec2(textureSize(u_RippleMap, 0));
     float rippleX = texture(u_RippleMap, clamp(simUV + vec2(texel.x, 0.0), 0.001, 0.999)).r -
@@ -55,11 +52,11 @@ void main() {
     float rippleY = texture(u_RippleMap, clamp(simUV + vec2(0.0, texel.y), 0.001, 0.999)).r -
                     texture(u_RippleMap, clamp(simUV - vec2(0.0, texel.y), 0.001, 0.999)).r;
 
-    var_Normal = normalize(vec3(-rippleX * 4.0, -rippleY * 4.0, 1.0));
+    var_Normal = normalize(vec3(-rippleX * 1.5, -rippleY * 1.5, 1.0));
 
     var_WorldPos = pos;
     var_Color = color;
-    var_DiffuseTex = tileUV;
+    var_DiffuseTex = pos.xy / 12.0;
     var_SimTex = clamp(simUV, 0.001, 0.999);
     var_WaveHeight = ripple;
 

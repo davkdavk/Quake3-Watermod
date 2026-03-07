@@ -226,16 +226,16 @@ void R_WaterSim_Disturb(waterSim_t *w, float wx, float wy, float strength) {
 void RE_WaterImpact(const vec3_t origin, float strength) {
 	for (int i = 0; i < numWaterSims; i++) {
 		if (!waterSims[i].valid) continue;
-		float dx = origin[0] - waterSims[i].origin[0];
-		float dy = origin[1] - waterSims[i].origin[1];
-		float dist = sqrt(dx*dx + dy*dy);
-		float size = waterSims[i].scale * WATER_GRID;
-		if (dist < size) {
-			R_WaterSim_Disturb(&waterSims[i], origin[0], origin[1], strength);
-			if (R_WaterSim_WorldToUV(&waterSims[i], origin, waterSims[i].hit.uv)) {
-				waterSims[i].hit.strength = strength;
-				waterSims[i].hit.pending = qtrue;
-			}
+		float planeZ = waterSims[i].origin[2] - 10.0f;
+		if (origin[0] < waterSims[i].boundsMin[0] || origin[0] > waterSims[i].boundsMax[0] ||
+			origin[1] < waterSims[i].boundsMin[1] || origin[1] > waterSims[i].boundsMax[1]) {
+			continue;
+		}
+		vec3_t hitOrigin = { origin[0], origin[1], planeZ };
+		R_WaterSim_Disturb(&waterSims[i], hitOrigin[0], hitOrigin[1], strength);
+		if (R_WaterSim_WorldToUV(&waterSims[i], hitOrigin, waterSims[i].hit.uv)) {
+			waterSims[i].hit.strength = strength;
+			waterSims[i].hit.pending = qtrue;
 		}
 	}
 }
@@ -291,21 +291,13 @@ void R_CheckWaterSurface(void) {
 
 	R_ApplyWaterEdgeFromMesh();
 
-	if (strstr(tess.shader->name, "liquids/") || strstr(tess.shader->name, "water") ||
-		strstr(tess.shader->name, "pool") || strstr(tess.shader->name, "clear")) {
+	if ((tess.shader->contentFlags & CONTENTS_WATER) ||
+		strstr(tess.shader->name, "liquids/")) {
 		tess.currentStageIteratorFunc = RB_StageIteratorWater;
 	}
 }
 
 void RB_StageIteratorWater(void) {
-	FILE *dbg = fopen("/tmp/water_debug.txt", "a");
-	if (dbg) {
-		fprintf(dbg, "RB_StageIteratorWater: gl43=%d simProg=%d ubo=%d\n",
-			QGL_VERSION_ATLEAST(4, 3),
-			tr.waterSimProgram != 0,
-			tr.waterUbo != 0);
-		fclose(dbg);
-	}
 	vec2_t boundsMin, boundsMax;
 	R_GetTessBounds2D(boundsMin, boundsMax);
 	waterSim_t *w = R_FindWaterSimForSurface(tess.shader->name, boundsMin, boundsMax);
@@ -342,14 +334,38 @@ void RB_StageIteratorWater(void) {
 	}
 	w->lastDrawTag = backEnd.refdef.time;
 
+	// Trigger impacts when view crosses water plane (independent of CONTENTS_WATER)
+	{
+		const float planeZ = w->origin[2] - 10.0f;
+		const vec3_t vieworg = { backEnd.refdef.vieworg[0], backEnd.refdef.vieworg[1], backEnd.refdef.vieworg[2] };
+		qboolean inBounds = (vieworg[0] >= w->boundsMin[0] && vieworg[0] <= w->boundsMax[0] &&
+			vieworg[1] >= w->boundsMin[1] && vieworg[1] <= w->boundsMax[1]);
+		qboolean inWater = inBounds && (vieworg[2] < planeZ);
+
+		if (!inBounds) {
+			w->wasInWater = qfalse;
+		} else if (inWater != w->wasInWater) {
+			float strength = inWater ? 2.0f : 1.0f;
+			R_WaterSim_Disturb(w, vieworg[0], vieworg[1], strength);
+			if (R_WaterSim_WorldToUV(w, vieworg, w->hit.uv)) {
+				w->hit.strength = strength;
+				w->hit.pending = qtrue;
+			}
+			if (inWater) {
+				w->splashEndTime = backEnd.refdef.time + 800;
+			}
+			w->wasInWater = inWater;
+		}
+	}
+
 	// Wave texture
 	if (!w->waveTexture) {
 		qglGenTextures(1, &w->waveTexture);
 		qglBindTexture(GL_TEXTURE_2D, w->waveTexture);
 		qglTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
 		qglTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
-		qglTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
-		qglTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+		qglTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_REPEAT);
+		qglTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_REPEAT);
 		qglTexImage2D(GL_TEXTURE_2D, 0, GL_R32F, WATER_GRID, WATER_GRID, 0,
 			GL_RED, GL_FLOAT, rippleClear);
 	}
@@ -363,8 +379,8 @@ void RB_StageIteratorWater(void) {
 			qglBindTexture(GL_TEXTURE_2D, w->rippleTex[i]);
 			qglTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
 			qglTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
-			qglTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
-			qglTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+			qglTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_REPEAT);
+			qglTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_REPEAT);
 			qglTexImage2D(GL_TEXTURE_2D, 0, GL_R32F, WATER_GRID, WATER_GRID, 0,
 				GL_RED, GL_FLOAT, rippleClear);
 		}
@@ -373,13 +389,8 @@ void RB_StageIteratorWater(void) {
 
 	GL_Cull(CT_TWO_SIDED);
 	// Run the Compute Simulation
-	fprintf(stderr, "WATER_SIM: gl43=%d simProg=%d ubo=%d\n",
-		QGL_VERSION_ATLEAST(4, 3),
-		tr.waterSimProgram != 0,
-		tr.waterUbo != 0);
 	if (QGL_VERSION_ATLEAST(4, 3) && tr.waterSimProgram && tr.waterUbo &&
 		qglBindBufferBase && qglBindImageTexture && qglDispatchCompute && qglMemoryBarrier) {
-		Com_Printf("WATER_DEBUG: Compute Simulation DISPATCHED\n");
 		int cur = w->rippleCur;
 		int prev = w->rippleCur ^ 1;
 
@@ -388,8 +399,13 @@ void RB_StageIteratorWater(void) {
 		ubo.slot2[0] = r_water_scale ? r_water_scale->value : 0.40f;
 		ubo.slot2[1] = r_water_tension ? r_water_tension->value : 0.48f;
 		ubo.slot2[2] = r_water_damping ? r_water_damping->value : 0.994f;
-		ubo.slot2[3] = r_water_wind ? r_water_wind->value : 1.0f;
-		ubo.slot3[0] = r_water_debug_red ? r_water_debug_red->value : 0.0f;
+		float windBoost = 1.0f;
+		if (w->splashEndTime > backEnd.refdef.time) {
+			float t = (float)(w->splashEndTime - backEnd.refdef.time) / 800.0f;
+			windBoost = 1.0f + t * 2.0f;
+		}
+		ubo.slot2[3] = (r_water_wind ? r_water_wind->value : 1.0f) * windBoost;
+		ubo.slot3[0] = 0.0f;
 		ubo.slot3[1] = r_water_enable_wind ? r_water_enable_wind->value : 1.0f;
 		ubo.slot3[2] = r_water_enable_disp ? r_water_enable_disp->value : 1.0f;
 
@@ -398,7 +414,6 @@ void RB_StageIteratorWater(void) {
 			ubo.slot1[0] = w->hit.uv[0];
 			ubo.slot1[1] = w->hit.uv[1];
 			w->hit.pending = qfalse;
-		Com_Printf("WATER_SIM: Hit at %f, %f\n", ubo.slot1[0], ubo.slot1[1]);
 		}
 
 		// Update UBO
@@ -418,24 +433,6 @@ void RB_StageIteratorWater(void) {
 		qglMemoryBarrier(GL_SHADER_IMAGE_ACCESS_BARRIER_BIT | GL_TEXTURE_FETCH_BARRIER_BIT);
 
 		w->rippleCur ^= 1;
-		// Read back one pixel from the ripple texture to verify output
-		static int lastRippleLogTime = -1000000;
-		if (backEnd.refdef.time - lastRippleLogTime >= 500) {
-			lastRippleLogTime = backEnd.refdef.time;
-			if (qglGetTexImage) {
-				float pixel = 0.0f;
-				qglBindTexture(GL_TEXTURE_2D, w->rippleTex[w->rippleCur]);
-				qglGetTexImage(GL_TEXTURE_2D, 0, GL_RED, GL_FLOAT, w->buf[w->cur]);
-				pixel = w->buf[w->cur][128][128];
-				fprintf(stderr, "RIPPLE_TEX: centre pixel = %f\n", pixel);
-			} else {
-				fprintf(stderr, "RIPPLE_TEX: qglGetTexImage missing\n");
-			}
-		}
-	} else {
-		// THIS LOG IS CRITICAL
-		Com_Printf("WATER_DEBUG: Simulation SKIPPED. Reason: GL43=%d, SimProg=%d, Ubo=%d\n",
-			QGL_VERSION_ATLEAST(4, 3), tr.waterSimProgram != 0, tr.waterUbo != 0);
 	}
 	GLSL_BindProgram(&tr.waterShader);
 	if (qglPatchParameteri) {
@@ -477,7 +474,7 @@ void RB_StageIteratorWater(void) {
 		ubo.slot2[1] = r_water_tension ? r_water_tension->value : 0.48f;
 		ubo.slot2[2] = r_water_damping ? r_water_damping->value : 0.994f;
 		ubo.slot2[3] = r_water_wind ? r_water_wind->value : 1.0f;
-		ubo.slot3[0] = r_water_debug_red ? r_water_debug_red->value : 0.0f;
+		ubo.slot3[0] = 0.0f;
 		ubo.slot3[1] = r_water_enable_wind ? r_water_enable_wind->value : 1.0f;
 		ubo.slot3[2] = r_water_enable_disp ? r_water_enable_disp->value : 1.0f;
 		ubo.slot3[3] = 0.0f;

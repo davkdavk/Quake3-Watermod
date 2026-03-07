@@ -1753,7 +1753,6 @@ void CG_MissileHitWall( int weapon, int clientNum, vec3_t origin, vec3_t dir, im
 	int				duration;
 	vec3_t			sprOrg;
 	vec3_t			sprVel;
-	int				contents;
 
 	mod = 0;
 	shader = 0;
@@ -1765,10 +1764,7 @@ void CG_MissileHitWall( int weapon, int clientNum, vec3_t origin, vec3_t dir, im
 	// set defaults
 	isSprite = qfalse;
 	duration = 600;
-	contents = CG_PointContents( origin, 0 );
-	if ( contents & CONTENTS_WATER ) {
-		trap_R_WaterImpact( origin, 1.0f );
-	}
+	trap_R_WaterImpact( origin, 1.0f );
 
 	switch ( weapon ) {
 	default:

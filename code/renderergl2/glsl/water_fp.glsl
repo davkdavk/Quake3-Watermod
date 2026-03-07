@@ -28,20 +28,27 @@ void main() {
     vec2 rippleUV = var_DiffuseTex * 6.0;
     float ripple = sin(rippleUV.x + waveSim * 6.0) * sin(rippleUV.y - waveSim * 6.0);
     vec3 normal = normalize(var_Normal + vec3(waveSim * 0.1, waveSim * 0.1, 0.0) + vec3(ripple * 0.08, ripple * 0.08, 0.0));
-    vec3 eye = normalize(u_ViewOrigin - var_WorldPos.xyz);
+    // Detect if camera is below water surface
+    bool underwater = u_ViewOrigin.z < var_WorldPos.z;
 
-    float NdotV = clamp(dot(eye, normal), 0.0, 1.0);
+    // Flip normal for underwater view
+    vec3 surfaceNormal = underwater ? vec3(-var_Normal.x, -var_Normal.y, -var_Normal.z) : var_Normal;
+
+    // Use surfaceNormal everywhere instead of var_Normal
+    vec3 eye = normalize(u_ViewOrigin - var_WorldPos.xyz);
+    float NdotV = clamp(dot(eye, surfaceNormal), 0.0, 1.0);
     float fresnel = pow(1.0 - NdotV, 5.0) * 0.5;
 
     vec3 lightDir = normalize(vec3(100.0, 500.0, 100.0));
     vec3 reflectDir = reflect(-lightDir, normal);
-    float spec = pow(max(0.0, dot(normal, eye)), 180.0) * 2.0;
+
+    // Use surfaceNormal for specular with tighter highlights
+    float spec = pow(max(0.0, dot(surfaceNormal, eye)), 480.0) * 3.0;
 
     vec2 screenUV = gl_FragCoord.xy / u_ViewInfo.xy;
-    // Skip refraction when underwater
-    bool underwater = u_ViewOrigin.z < var_WorldPos.z;
-    vec2 refractUV = underwater ? screenUV :
-        clamp(screenUV + var_Normal.xy * 0.005, 0.02, 0.98);
+    vec2 refractUV = underwater
+        ? clamp(screenUV - surfaceNormal.xy * 0.005, 0.02, 0.98)
+        : clamp(screenUV + surfaceNormal.xy * 0.005, 0.02, 0.98);
 
     float edgeDist = min(var_SimTex.x, min(1.0 - var_SimTex.x, min(var_SimTex.y, 1.0 - var_SimTex.y)));
     float edgeMask = smoothstep(0.0, 0.03, edgeDist);

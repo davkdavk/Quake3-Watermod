@@ -2047,6 +2047,7 @@ typedef struct {
 	vec2_t boundsMax;
 	int lastDrawTag;
 	qboolean wasInWater;
+	int splashEndTime;
 } waterSim_t;
 
 void		R_WaterInit(void);
