@@ -1833,7 +1833,7 @@ void RB_EndSurface( void ) {
 	//
 	// call off to shader specific tess end function
 	//
-	if ((tess.shader->contentFlags & CONTENTS_WATER) ||
+	if ((tess.shader->contentFlags & CONTENTS_WATER) || (tess.shader->contentFlags & CONTENTS_LAVA) ||
 		strstr(tess.shader->name, "liquids/")) {
 		R_CheckWaterSurface();
 	}

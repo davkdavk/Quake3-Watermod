@@ -161,6 +161,7 @@ static int R_DlightSurface( msurface_t *surf, int dlightBits ) {
 	dlight_t    *dl;
 
 	if (surf->shader && (surf->shader->contentFlags & CONTENTS_WATER ||
+		surf->shader->contentFlags & CONTENTS_LAVA ||
 		strstr(surf->shader->name, "liquids/"))) {
 		return 0;
 	}

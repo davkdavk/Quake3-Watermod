@@ -20,10 +20,18 @@ void main() {
 
     if (coord.x >= size.x || coord.y >= size.y) return;
 
-    int xm1 = (coord.x + size.x - 1) % size.x;
-    int xp1 = (coord.x + 1) % size.x;
-    int ym1 = (coord.y + size.y - 1) % size.y;
-    int yp1 = (coord.y + 1) % size.y;
+    if (coord.x <= 0 || coord.y <= 0 || coord.x >= size.x - 1 || coord.y >= size.y - 1) {
+        // Reflective boundary - mirror the adjacent interior cell
+        ivec2 interior = clamp(coord, ivec2(1), size - ivec2(2));
+        float reflected = imageLoad(u_WaterCur, interior).r;
+        imageStore(u_WaterPrev, coord, vec4(reflected));
+        return;
+    }
+
+    int xm1 = coord.x - 1;
+    int xp1 = coord.x + 1;
+    int ym1 = coord.y - 1;
+    int yp1 = coord.y + 1;
 
     float up = imageLoad(u_WaterCur, ivec2(coord.x, yp1)).r;
     float down = imageLoad(u_WaterCur, ivec2(coord.x, ym1)).r;
@@ -36,20 +44,27 @@ void main() {
     float next = (avg - prev) * u_Params2.z;
 
     if (u_Params3.y > 0.5) {
-        float freq = 0.08;
-        float w1 = sin(coord.x * freq * 1.0 + coord.y * freq * 0.3 + u_Time * 3.1);
-        float w2 = sin(coord.x * freq * 0.4 + coord.y * freq * 1.1 + u_Time * 2.7);
-        float w3 = sin(coord.x * freq * 0.7 - coord.y * freq * 0.8 + u_Time * 4.3);
-        float w4 = sin(-coord.x * freq * 0.3 + coord.y * freq * 0.6 + u_Time * 1.9);
-        float rake = (w1 + w2 + w3 + w4) * 0.25;
-        next += rake * (u_Params2.w * 0.02);
+        float t = u_Time;
+        vec2 uv = vec2(coord) / vec2(size);
+        
+        // Use noise-like interference instead of sine waves
+        float w1 = sin(coord.x * 0.11 + coord.y * 0.07 + t * 2.3);
+        float w2 = sin(coord.x * 0.07 - coord.y * 0.13 + t * 1.7);
+        float w3 = sin(coord.x * 0.13 + coord.y * 0.11 - t * 2.9);
+        float w4 = sin(-coord.x * 0.09 + coord.y * 0.08 + t * 1.3);
+        float w5 = sin(coord.x * 0.05 + coord.y * 0.15 + t * 3.1);
+        float w6 = sin(-coord.x * 0.14 - coord.y * 0.06 + t * 2.0);
+        
+        float rake = (w1 + w2 + w3 + w4 + w5 + w6) / 6.0;
+        next += rake * (u_Params2.w * 0.008);
     }
 
     // Interaction (Player Hit)
     vec2 uv = vec2(coord) / vec2(size);
     float dist = length(uv - u_Params1.xy);
     if (dist < 0.15) {
-        next += u_Params0.z * smoothstep(0.15, 0.0, dist);
+        float falloff = smoothstep(0.12, 0.0, dist);
+        next += u_Params0.z * falloff * 2.0;
     }
 
     imageStore(u_WaterPrev, coord, vec4(next, 0.0, 0.0, 0.0));

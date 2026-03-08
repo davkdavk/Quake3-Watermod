@@ -46,9 +46,10 @@ void main() {
     float spec = pow(max(0.0, dot(surfaceNormal, eye)), 480.0) * 3.0;
 
     vec2 screenUV = gl_FragCoord.xy / u_ViewInfo.xy;
+    float refractStrength = 0.006 + clamp(length(surfaceNormal.xy) * 0.015, 0.0, 0.01);
     vec2 refractUV = underwater
-        ? clamp(screenUV - surfaceNormal.xy * 0.005, 0.02, 0.98)
-        : clamp(screenUV + surfaceNormal.xy * 0.005, 0.02, 0.98);
+        ? clamp(screenUV - surfaceNormal.xy * refractStrength, 0.02, 0.98)
+        : clamp(screenUV + surfaceNormal.xy * refractStrength, 0.02, 0.98);
 
     float edgeDist = min(var_SimTex.x, min(1.0 - var_SimTex.x, min(var_SimTex.y, 1.0 - var_SimTex.y)));
     float edgeMask = smoothstep(0.0, 0.03, edgeDist);
@@ -57,7 +58,11 @@ void main() {
 
     vec3 deep    = vec3(0.02, 0.10, 0.28);
     vec3 shallow = vec3(0.15, 0.45, 0.75);
-    vec3 reflect = vec3(0.65, 0.85, 1.0);
+    vec3 reflectTint = vec3(0.65, 0.85, 1.0);
+    vec3 cubeDir = reflect(-eye, surfaceNormal);
+    vec3 cubeColor = texture(u_CubeMap, cubeDir).rgb;
+    float cubeMix = clamp(u_Params3.w, 0.0, 1.0);
+    vec3 reflectColor = mix(reflectTint, cubeColor, cubeMix);
 
     float sceneDepth = texture(u_ScreenDepthMap, screenUV).r;
     float thickness = clamp((sceneDepth - gl_FragCoord.z) * 500.0, 0.0, 1.0);
@@ -91,8 +96,9 @@ void main() {
 
     float alpha = mix(0.4, 0.95, thickness) * clamp(u_Params0.x, 0.0, 1.0);
     vec3 finalColor = baseColor + spec;
-    finalColor = mix(finalColor, reflect, fresnel * (0.6 + rippleH * 0.8));
+    finalColor = mix(finalColor, reflectColor, fresnel * (0.6 + rippleH * 0.8));
     finalColor = mix(finalColor, refractColor, 0.12);
+
     out_Color = vec4(finalColor, alpha);
 
 }

@@ -1860,6 +1860,7 @@ extern  cvar_t  *r_water_damping;
 extern  cvar_t  *r_water_wind;
 extern  cvar_t  *r_water_enable_wind;
 extern  cvar_t  *r_water_enable_disp;
+extern  cvar_t  *r_water_cubemap;
 
 extern	cvar_t	*r_greyscale;
 
@@ -2048,6 +2049,7 @@ typedef struct {
 	int lastDrawTag;
 	qboolean wasInWater;
 	int splashEndTime;
+	qboolean isLava;
 } waterSim_t;
 
 void		R_WaterInit(void);

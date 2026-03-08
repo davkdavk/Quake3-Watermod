@@ -258,6 +258,7 @@ void R_CheckWaterSurface(void) {
 	if (!w) {
 		return;
 	}
+	w->isLava = (tess.shader->contentFlags & CONTENTS_LAVA) ? qtrue : qfalse;
 	// Expand sim bounds to include current surface bounds
 	float newMinX = fminf(w->boundsMin[0], boundsMin[0]);
 	float newMinY = fminf(w->boundsMin[1], boundsMin[1]);
@@ -398,16 +399,25 @@ void RB_StageIteratorWater(void) {
 		waterParams_t ubo = {0};
 		ubo.slot2[0] = r_water_scale ? r_water_scale->value : 0.40f;
 		ubo.slot2[1] = r_water_tension ? r_water_tension->value : 0.48f;
-		ubo.slot2[2] = r_water_damping ? r_water_damping->value : 0.994f;
+		ubo.slot2[2] = r_water_damping ? r_water_damping->value : 0.996f;
+		if (w->isLava) {
+			ubo.slot2[0] = 0.18f;
+			ubo.slot2[1] = 0.62f;
+			ubo.slot2[2] = 0.985f;
+		}
 		float windBoost = 1.0f;
 		if (w->splashEndTime > backEnd.refdef.time) {
 			float t = (float)(w->splashEndTime - backEnd.refdef.time) / 800.0f;
 			windBoost = 1.0f + t * 2.0f;
 		}
 		ubo.slot2[3] = (r_water_wind ? r_water_wind->value : 1.0f) * windBoost;
+		if (w->isLava) {
+			ubo.slot2[3] *= 0.3f;
+		}
 		ubo.slot3[0] = 0.0f;
 		ubo.slot3[1] = r_water_enable_wind ? r_water_enable_wind->value : 1.0f;
 		ubo.slot3[2] = r_water_enable_disp ? r_water_enable_disp->value : 1.0f;
+		ubo.slot3[3] = r_water_cubemap ? r_water_cubemap->value : 0.25f;
 
 		if (w->hit.pending) {
 			ubo.slot0[2] = w->hit.strength;
@@ -472,12 +482,18 @@ void RB_StageIteratorWater(void) {
 		ubo.slot1[3] = 0.0f;
 		ubo.slot2[0] = r_water_scale ? r_water_scale->value : 0.40f;
 		ubo.slot2[1] = r_water_tension ? r_water_tension->value : 0.48f;
-		ubo.slot2[2] = r_water_damping ? r_water_damping->value : 0.994f;
+		ubo.slot2[2] = r_water_damping ? r_water_damping->value : 0.996f;
 		ubo.slot2[3] = r_water_wind ? r_water_wind->value : 1.0f;
+		if (w->isLava) {
+			ubo.slot2[0] = 0.18f;
+			ubo.slot2[1] = 0.62f;
+			ubo.slot2[2] = 0.985f;
+			ubo.slot2[3] *= 0.3f;
+		}
 		ubo.slot3[0] = 0.0f;
 		ubo.slot3[1] = r_water_enable_wind ? r_water_enable_wind->value : 1.0f;
 		ubo.slot3[2] = r_water_enable_disp ? r_water_enable_disp->value : 1.0f;
-		ubo.slot3[3] = 0.0f;
+		ubo.slot3[3] = r_water_cubemap ? r_water_cubemap->value : 0.25f;
 		if (w->hit.pending) {
 			ubo.slot0[2] = w->hit.strength;
 			ubo.slot1[0] = w->hit.uv[0];
