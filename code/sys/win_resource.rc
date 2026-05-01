@@ -2,6 +2,9 @@
 //
 #include "win_resource.h"
 
+#define WIN_RES_STRINGIFY2(x) #x
+#define WIN_RES_STRINGIFY(x) WIN_RES_STRINGIFY2(x)
+
 #define APSTUDIO_READONLY_SYMBOLS
 /////////////////////////////////////////////////////////////////////////////
 //
@@ -54,7 +57,7 @@ END
 // Icon with lowest ID value placed first to ensure application icon
 // remains consistent on all systems.
 #ifdef WINDOWS_ICON_PATH
-IDI_ICON1               ICON    DISCARDABLE     WINDOWS_ICON_PATH
+IDI_ICON1               ICON    DISCARDABLE     WIN_RES_STRINGIFY(WINDOWS_ICON_PATH)
 #else
 IDI_ICON1               ICON    DISCARDABLE     "quake3.ico"
 #endif
@@ -78,5 +81,4 @@ CREATEPROCESS_MANIFEST_RESOURCE_ID RT_MANIFEST "win_manifest.xml"
 
 #endif    // English (U.S.) resources
 /////////////////////////////////////////////////////////////////////////////
-
 

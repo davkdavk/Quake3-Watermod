@@ -61,10 +61,10 @@ static void R_ApplyWaterEdgeFromMesh(void) {
 	int *hash = ri.Hunk_AllocateTempMemory(sizeof(int) * hashSize);
 	waterEdge_t *edges = ri.Hunk_AllocateTempMemory(sizeof(waterEdge_t) * numEdges);
 	qboolean *boundary = ri.Hunk_AllocateTempMemory(sizeof(qboolean) * tess.numVertexes);
-	qboolean *near = ri.Hunk_AllocateTempMemory(sizeof(qboolean) * tess.numVertexes);
+	qboolean *nearBoundary = ri.Hunk_AllocateTempMemory(sizeof(qboolean) * tess.numVertexes);
 	Com_Memset(hash, 0xff, sizeof(int) * hashSize);
 	Com_Memset(boundary, 0, sizeof(qboolean) * tess.numVertexes);
-	Com_Memset(near, 0, sizeof(qboolean) * tess.numVertexes);
+	Com_Memset(nearBoundary, 0, sizeof(qboolean) * tess.numVertexes);
 	int numUnique = 0;
 
 	for (int i = 0; i < tess.numIndexes; i += 3) {
@@ -109,9 +109,9 @@ static void R_ApplyWaterEdgeFromMesh(void) {
 		int b = tess.indexes[i + 1];
 		int c = tess.indexes[i + 2];
 		if (boundary[a] || boundary[b] || boundary[c]) {
-			near[a] = qtrue;
-			near[b] = qtrue;
-			near[c] = qtrue;
+			nearBoundary[a] = qtrue;
+			nearBoundary[b] = qtrue;
+			nearBoundary[c] = qtrue;
 		}
 	}
 
@@ -119,13 +119,13 @@ static void R_ApplyWaterEdgeFromMesh(void) {
 		float edge = 1.0f;
 		if (boundary[i]) {
 			edge = 0.0f;
-		} else if (near[i]) {
+		} else if (nearBoundary[i]) {
 			edge = 0.5f;
 		}
 		tess.color[i][3] = (unsigned short)(edge * 65535.0f);
 	}
 
-	ri.Hunk_FreeTempMemory(near);
+	ri.Hunk_FreeTempMemory(nearBoundary);
 	ri.Hunk_FreeTempMemory(boundary);
 	ri.Hunk_FreeTempMemory(edges);
 	ri.Hunk_FreeTempMemory(hash);
