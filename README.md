@@ -12,6 +12,13 @@
 The intent of this project is to provide a baseline engine which may be used
 for further development and to play _Quake 3: Arena,_ _Team Arena,_ and mods.
 
+## Quake3-Watermod Quick Launch
+Run from your build directory to launch this mod configuration:
+
+```bash
+./ioquake3 +set fs_game testmod +set sv_pure 0 +set r_externalGLSL 1 +set r_renderer opengl2 +set vm_cgame 0 +devmap q3ctf2
+```
+
 Our source code is at https://github.com/ioquake/ioq3 
 If you aren't there, then this isn't ioquake3, it's someone else's project.
 
@@ -638,5 +645,4 @@ Significant contributions from
   * optical <alex@rigbo.se>
   * Aaron Gyes <floam@aaron.gy>
   * surrealchemist
-
 
